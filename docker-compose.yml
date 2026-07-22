@@ -1,0 +1,153 @@
+services:
+  auth-service:
+    build:
+      context: git@github.com:RumiconBitrix/atlantictrade-authentication-service.git#tests
+      ssh:
+        - default
+    restart: unless-stopped
+    ports:
+      - "8001:8000"
+    environment:
+      - REDIS_HOST=auth-service-cache
+      - MONGODB_URL=mongodb://root:example@role-rights-database:27017
+      - RECOVERY_STUB_RETURN_CODE=true
+    depends_on:
+      role-rights-database:
+        condition: service_healthy
+      message_broker:
+        condition: service_started
+      user-service:
+        condition: service_started
+    networks:
+      - atlantica-it-network
+
+  role-rights-database:
+    image: mongo:7.0
+    command: ["mongod", "--quiet", "--logpath", "/dev/null"]
+    restart: unless-stopped
+    ports:
+      - "27717:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: example
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - atlantica-it-network
+
+  auth-service-cache:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - atlantica-it-network
+
+  user-service:
+    build:
+      context: git@github.com:RumiconBitrix/atlanticatrade-user-service.git#tests
+      ssh:
+        - default
+    env_file:
+      - .env
+    environment:
+      - POSTGRES_HOST=user-database
+      - POSTGRES_PORT=${DATABASE_PORT}
+      - POSTGRES_USERNAME=${DATABASE_USER}
+      - POSTGRES_PASSWORD=${DATABASE_PASSWORD}
+      - POSTGRES_DATABASE=${DATABASE_NAME}
+      - AUTH_SERVICE_URL=http://auth-service:8000
+    entrypoint:
+      [
+        "python3",
+        "-m",
+        "uvicorn",
+        "src.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+      ]
+    ports:
+      - "8000:8000"
+    depends_on:
+      user-database:
+        condition: service_healthy
+      message_broker:
+        condition: service_healthy
+    networks:
+      - atlantica-it-network
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: git@github.com:RumiconBitrix/atlanticatrade-nginx-api-gateway.git#main
+      ssh:
+        - default
+      args:
+        UPSTREAM_PROFILE: dev
+    ports:
+      - "83:80"
+    depends_on:
+      auth-service:
+        condition: service_started
+      user-service:
+        condition: service_started
+    networks:
+      - atlantica-it-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+
+  user-database:
+    image: postgres:16
+    environment:
+      - POSTGRES_DB=${DATABASE_NAME}
+      - POSTGRES_USER=${DATABASE_USER}
+      - POSTGRES_PASSWORD=${DATABASE_PASSWORD}
+    ports:
+      - "5433:${DATABASE_PORT}"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER} -d ${DATABASE_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - atlantica-it-network
+    restart: unless-stopped
+
+  message_broker:
+    image: rabbitmq:4.2-management-alpine
+    ports:
+      - "${RABBITMQ_AMQP_PORT:-5672}:5672"
+      - "${RABBITMQ_MGMT_PORT:-15672}:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-guest}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_DEFAULT_VHOST:-/}
+    tmpfs:
+      - /var/lib/rabbitmq
+      - /var/log/rabbitmq
+    volumes:
+      - ./configs/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./configs/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - atlantica-it-network
+    restart: unless-stopped
+
+networks:
+  atlantica-it-network:
+    driver: bridge

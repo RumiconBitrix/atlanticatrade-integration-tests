@@ -6,18 +6,12 @@ import httpx
 import pytest
 
 INTEGRATION_TESTS_ROOT = Path(__file__).resolve().parent.parent
-DEPLOY_DIR = (INTEGRATION_TESTS_ROOT.parent / "atlanticatrade-deploy").resolve()
-COMPOSE_FILE = DEPLOY_DIR / "docker-compose.yml"
+COMPOSE_FILE = INTEGRATION_TESTS_ROOT / "docker-compose.yml"
 DEFAULT_GATEWAY_URL = "http://localhost:83"
-STARTUP_TIMEOUT = 180.0
-STARTUP_PAUSE = 1.0
+STARTUP_TIMEOUT = 300.0
+STARTUP_PAUSE = 2.0
 RATE_LIMIT_RETRY_ATTEMPTS = 8
 RATE_LIMIT_RETRY_BACKOFF = 1.0
-
-
-@pytest.fixture(scope="session")
-def docker_compose_project_directory() -> Path:
-    return DEPLOY_DIR
 
 
 @pytest.fixture(scope="session")
@@ -31,8 +25,18 @@ def docker_compose_project_name() -> str:
 
 
 @pytest.fixture(scope="session")
-def docker_compose_command(docker_compose_project_directory: Path) -> str:
-    return f'docker compose --project-directory "{docker_compose_project_directory}"'
+def docker_compose_command() -> str:
+    return f'docker compose --project-directory "{INTEGRATION_TESTS_ROOT}"'
+
+
+@pytest.fixture(scope="session")
+def docker_setup():
+    return ["down -v", "up --build --wait"]
+
+
+@pytest.fixture(scope="session")
+def docker_cleanup():
+    return ["down -v"]
 
 
 def _skip_docker() -> bool:
@@ -83,6 +87,13 @@ def _wait_for_gateway(base_url: str) -> None:
 def gateway_url(request) -> str:
     base_url = os.environ.get("GATEWAY_URL", DEFAULT_GATEWAY_URL).rstrip("/")
     if not _skip_docker():
+        if not COMPOSE_FILE.is_file():
+            pytest.fail(f"Compose file not found: {COMPOSE_FILE}")
+        env_file = INTEGRATION_TESTS_ROOT / ".env"
+        if not env_file.is_file():
+            pytest.fail(
+                f"Missing {env_file}; copy .env.example to .env before running tests"
+            )
         request.getfixturevalue("docker_services")
     _wait_for_gateway(base_url)
     return base_url

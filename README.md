@@ -1,8 +1,6 @@
 # Интеграционные тесты Atlantica Trade
 
-Автономный репозиторий: поднимает стек микросервисов через Docker Compose, гоняет HTTP smoke-тесты через api-gateway и гасит контейнеры. **Не зависит** от checkout `atlanticatrade-deploy` рядом.
-
-Это не lib-тесты RabbitMQ (`atlanticatrade-rabbitmq-tests`) и не unit-тесты сервисов.
+Автономный репозиторий: поднимает стек микросервисов через Docker Compose, гоняет HTTP smoke-тесты через api-gateway и гасит контейнеры.
 
 ## Модель для CI (пустой сервер)
 
@@ -13,8 +11,6 @@ clone this repo
 → pip install -r requirements.txt
 → pytest                 # up --build → tests → down -v
 ```
-
-Sibling-репозитории на диске не нужны. Образы `auth-service`, `user-service`, `api-gateway` собираются из Git по SSH (`build.context` в `docker-compose.yml`).
 
 ## Требования
 
@@ -78,13 +74,6 @@ pytest
 docker compose down -v
 ```
 
-## Отличия от других репо
-
-| Репо | Роль |
-|------|------|
-| `atlanticatrade-integration-tests` | IT сервисов end-to-end через gateway |
-| `atlanticatrade-rabbitmq-tests` | lib-тесты client/schemas на dedicated RabbitMQ |
-| `atlanticatrade-deploy` | локальный/прод deploy, не нужен для IT CI |
 
 ## Troubleshooting
 

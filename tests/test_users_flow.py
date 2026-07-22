@@ -2,6 +2,8 @@ from uuid import uuid4
 
 import pytest
 
+from tests.conftest import post_with_retry
+
 pytestmark = pytest.mark.integration
 
 
@@ -18,7 +20,8 @@ def test_list_users_authenticated(http_client, auth_tokens):
 
 def test_register_user(http_client):
     unique = uuid4().hex
-    response = http_client.post(
+    response = post_with_retry(
+        http_client,
         "/api/users/",
         json={
             "username": f"user_{unique}",

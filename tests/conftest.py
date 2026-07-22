@@ -11,6 +11,8 @@ COMPOSE_FILE = DEPLOY_DIR / "docker-compose.yml"
 DEFAULT_GATEWAY_URL = "http://localhost:83"
 STARTUP_TIMEOUT = 180.0
 STARTUP_PAUSE = 1.0
+RATE_LIMIT_RETRY_ATTEMPTS = 8
+RATE_LIMIT_RETRY_BACKOFF = 1.0
 
 
 @pytest.fixture(scope="session")
@@ -37,7 +39,21 @@ def _skip_docker() -> bool:
     return os.environ.get("INTEGRATION_SKIP_DOCKER", "").lower() in ("1", "true", "yes")
 
 
+def post_with_retry(client: httpx.Client, url: str, **kwargs) -> httpx.Response:
+    response = client.post(url, **kwargs)
+    for attempt in range(1, RATE_LIMIT_RETRY_ATTEMPTS):
+        if response.status_code != 503:
+            return response
+        time.sleep(RATE_LIMIT_RETRY_BACKOFF * attempt)
+        response = client.post(url, **kwargs)
+    return response
+
+
+_session_auth_tokens: dict[str, str] | None = None
+
+
 def _wait_for_gateway(base_url: str) -> None:
+    global _session_auth_tokens
     deadline = time.monotonic() + STARTUP_TIMEOUT
 
     while time.monotonic() < deadline:
@@ -50,6 +66,11 @@ def _wait_for_gateway(base_url: str) -> None:
                     timeout=5.0,
                 )
                 if login.status_code == 200:
+                    data = login.json()
+                    _session_auth_tokens = {
+                        "access_token": data["access-token"],
+                        "refresh_token": data["refresh-token"],
+                    }
                     return
         except httpx.HTTPError:
             pass
@@ -75,6 +96,8 @@ def http_client(gateway_url: str):
 
 @pytest.fixture(scope="session")
 def auth_tokens(gateway_url: str) -> dict[str, str]:
+    if _session_auth_tokens is not None:
+        return _session_auth_tokens
     response = httpx.post(
         f"{gateway_url}/api/auth/login",
         json={"username": "admin", "password": "password"},

@@ -1,0 +1,88 @@
+import os
+import time
+from pathlib import Path
+
+import httpx
+import pytest
+
+INTEGRATION_TESTS_ROOT = Path(__file__).resolve().parent.parent
+DEPLOY_DIR = (INTEGRATION_TESTS_ROOT.parent / "atlanticatrade-deploy").resolve()
+COMPOSE_FILE = DEPLOY_DIR / "docker-compose.yml"
+DEFAULT_GATEWAY_URL = "http://localhost:83"
+STARTUP_TIMEOUT = 180.0
+STARTUP_PAUSE = 1.0
+
+
+@pytest.fixture(scope="session")
+def docker_compose_project_directory() -> Path:
+    return DEPLOY_DIR
+
+
+@pytest.fixture(scope="session")
+def docker_compose_file() -> str:
+    return str(COMPOSE_FILE)
+
+
+@pytest.fixture(scope="session")
+def docker_compose_project_name() -> str:
+    return "atlantictrade-it"
+
+
+@pytest.fixture(scope="session")
+def docker_compose_command(docker_compose_project_directory: Path) -> str:
+    return f'docker compose --project-directory "{docker_compose_project_directory}"'
+
+
+def _skip_docker() -> bool:
+    return os.environ.get("INTEGRATION_SKIP_DOCKER", "").lower() in ("1", "true", "yes")
+
+
+def _wait_for_gateway(base_url: str) -> None:
+    deadline = time.monotonic() + STARTUP_TIMEOUT
+
+    while time.monotonic() < deadline:
+        try:
+            health = httpx.get(f"{base_url}/health", timeout=5.0)
+            if health.status_code == 200:
+                login = httpx.post(
+                    f"{base_url}/api/auth/login",
+                    json={"username": "admin", "password": "password"},
+                    timeout=5.0,
+                )
+                if login.status_code == 200:
+                    return
+        except httpx.HTTPError:
+            pass
+        time.sleep(STARTUP_PAUSE)
+
+    pytest.fail(f"Gateway not ready at {base_url} within {STARTUP_TIMEOUT}s")
+
+
+@pytest.fixture(scope="session")
+def gateway_url(request) -> str:
+    base_url = os.environ.get("GATEWAY_URL", DEFAULT_GATEWAY_URL).rstrip("/")
+    if not _skip_docker():
+        request.getfixturevalue("docker_services")
+    _wait_for_gateway(base_url)
+    return base_url
+
+
+@pytest.fixture(scope="session")
+def http_client(gateway_url: str):
+    with httpx.Client(base_url=gateway_url, timeout=30.0) as client:
+        yield client
+
+
+@pytest.fixture(scope="session")
+def auth_tokens(gateway_url: str) -> dict[str, str]:
+    response = httpx.post(
+        f"{gateway_url}/api/auth/login",
+        json={"username": "admin", "password": "password"},
+        timeout=30.0,
+    )
+    response.raise_for_status()
+    data = response.json()
+    return {
+        "access_token": data["access-token"],
+        "refresh_token": data["refresh-token"],
+    }

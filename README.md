@@ -74,17 +74,14 @@ pytest
 docker compose down -v
 ```
 
-## Pact Broker (контракты, Phase 4)
+## Pact (контракты, Phase 4)
 
-Только live-режим (реальный gateway + сервисы):
+Полный прогон одной командой — см. [docs/pact.md](docs/pact.md):
 
 ```bash
-cp .env.pact.example .env.pact
-./scripts/pact-stack-up.sh    # broker :9292 + IT gateway :83
-./scripts/pact-stack-down.sh
+cp -n .env.pact.example .env.pact   # прописать PACT_*_DIR
+./scripts/pact-run.sh
 ```
-
-Подробности: [docs/pact.md](docs/pact.md).
 
 ## Troubleshooting
 

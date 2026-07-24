@@ -82,7 +82,7 @@ curl -sf -u pact:pact http://localhost:9292/diagnostic/status/heartbeat
 
 Broker UI: http://localhost:9292  
 
-Seed: `admin` / `password`.
+Basic Auth: `pact` / `pact` (см. `PACT_BROKER_BASIC_AUTH_*` в `docker-compose.pact.yml`).
 
 ---
 

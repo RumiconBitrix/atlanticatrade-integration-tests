@@ -30,12 +30,30 @@ fi
 
 echo "Publishing ${#FILES[@]} pact(s) from ${PACTS_DIR} (version=${VERSION}, branch=${PACT_BRANCH})"
 
-docker run --rm --network host \
-  -v "$(cd "$PACTS_DIR" && pwd):/pacts:ro" \
+export MSYS_NO_PATHCONV=1
+export MSYS2_ARG_CONV_EXCL='*'
+
+if HOST_PACTS="$(cd "$PACTS_DIR" && pwd -W 2>/dev/null)"; then
+  HOST_PACTS="${HOST_PACTS//\\//}"
+else
+  HOST_PACTS="$(cd "$PACTS_DIR" && pwd)"
+fi
+
+BROKER_URL="$PACT_BROKER_BASE_URL"
+DOCKER_ARGS=(--rm)
+if [[ "$(uname -s)" == MINGW* || "$(uname -s)" == MSYS* || "$(uname -s)" == CYGWIN* ]]; then
+  BROKER_URL="${BROKER_URL//localhost/host.docker.internal}"
+  BROKER_URL="${BROKER_URL//127.0.0.1/host.docker.internal}"
+else
+  DOCKER_ARGS+=(--network host)
+fi
+
+docker run "${DOCKER_ARGS[@]}" \
+  -v "${HOST_PACTS}:/pacts:ro" \
   pactfoundation/pact-cli:latest \
   publish /pacts \
   --consumer-app-version="$VERSION" \
   --branch="$PACT_BRANCH" \
-  --broker-base-url="$PACT_BROKER_BASE_URL" \
+  --broker-base-url="$BROKER_URL" \
   --broker-username="$PACT_BROKER_USERNAME" \
   --broker-password="$PACT_BROKER_PASSWORD"

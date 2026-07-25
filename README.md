@@ -106,7 +106,7 @@ docker compose down -v
 
 ## Pact (контракты, Phase 4)
 
-Полный прогон одной командой — см. [docs/pact.md](docs/pact.md):
+Полный прогон одной командой — см. [docs/pact.md](docs/pact.md) (версионирование, deprecated, v2 — там же):
 
 ```bash
 cp -n .env.pact.example .env.pact   # прописать PACT_*_DIR

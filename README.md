@@ -50,7 +50,9 @@ pip install -r requirements.txt
     ├── conftest.py
     ├── test_health.py
     ├── test_auth_flow.py
-    └── test_users_flow.py
+    ├── test_users_flow.py
+    ├── test_rabbitmq_events.py
+    └── test_rabbitmq_rpc.py
 ```
 
 ## Переменные
@@ -59,6 +61,34 @@ pip install -r requirements.txt
 |-----|---------|------------|
 | `GATEWAY_URL` | `http://localhost:83` | Base URL gateway |
 | `INTEGRATION_SKIP_DOCKER` | unset | `1` — не поднимать compose (уже есть стек) |
+| `RABBITMQ_HOST` | `localhost` | AMQP host (с хоста к compose) |
+| `RABBITMQ_AMQP_PORT` / `RABBITMQ_PORT` | `5672` | AMQP port |
+| `RABBITMQ_USER` | `guest` | AMQP user |
+| `RABBITMQ_PASSWORD` | `guest` | AMQP password |
+| `RABBITMQ_VHOST` | `/` | AMQP vhost |
+
+## RabbitMQ integration tests
+
+Проверяют messaging на живом IT compose:
+
+- `test_rabbitmq_events.py` — подписка на `auth.user_logged_in` **до** login через gateway, затем assert события с `user_id`
+- `test_rabbitmq_rpc.py` — RPC smoke `user.check_user_login_credentials` для `admin` / `password`
+
+Требуют RabbitMQ на `localhost:5672` (guest/guest, vhost `/`) и поднятый auth + user-service.
+
+Для локального monorepo (если `git+ssh` в `requirements.txt` медленный):
+
+```bash
+pip install -e ../rabbirmq/atlanticatrade-rabbitmq-schemas -e ../rabbirmq/atlanticatrade-rabbitmq-client
+```
+
+```bash
+# только RMQ IT (стек уже поднят)
+INTEGRATION_SKIP_DOCKER=1 pytest tests/test_rabbitmq_events.py tests/test_rabbitmq_rpc.py
+
+# полный цикл compose + RMQ IT
+pytest tests/test_rabbitmq_events.py tests/test_rabbitmq_rpc.py
+```
 
 Compose читает `.env` (Postgres credentials для `user-service` / `user-database`).
 

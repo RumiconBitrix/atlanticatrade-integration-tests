@@ -4,6 +4,13 @@ from pathlib import Path
 
 import httpx
 import pytest
+from atlanticatrade_rabbitmq_client import ClientConfig, ConnectionManager, RPCClient
+
+DEFAULT_RABBITMQ_HOST = "localhost"
+DEFAULT_RABBITMQ_PORT = 5672
+DEFAULT_RABBITMQ_USER = "guest"
+DEFAULT_RABBITMQ_PASSWORD = "guest"
+DEFAULT_RABBITMQ_VHOST = "/"
 
 INTEGRATION_TESTS_ROOT = Path(__file__).resolve().parent.parent
 COMPOSE_FILE = INTEGRATION_TESTS_ROOT / "docker-compose.yml"
@@ -103,6 +110,46 @@ def gateway_url(request) -> str:
 def http_client(gateway_url: str):
     with httpx.Client(base_url=gateway_url, timeout=30.0) as client:
         yield client
+
+
+def _rabbitmq_port() -> int:
+    raw = os.environ.get("RABBITMQ_AMQP_PORT") or os.environ.get(
+        "RABBITMQ_PORT", str(DEFAULT_RABBITMQ_PORT)
+    )
+    return int(raw)
+
+
+@pytest.fixture(scope="session")
+def rabbitmq_client_config() -> ClientConfig:
+    return ClientConfig(
+        host=os.environ.get("RABBITMQ_HOST", DEFAULT_RABBITMQ_HOST),
+        port=_rabbitmq_port(),
+        username=os.environ.get("RABBITMQ_USER", DEFAULT_RABBITMQ_USER),
+        password=os.environ.get("RABBITMQ_PASSWORD", DEFAULT_RABBITMQ_PASSWORD),
+        virtual_host=os.environ.get("RABBITMQ_VHOST", DEFAULT_RABBITMQ_VHOST),
+        exchange_name="events",
+    )
+
+
+@pytest.fixture
+async def rabbitmq_connection_manager(rabbitmq_client_config: ClientConfig):
+    manager = ConnectionManager(rabbitmq_client_config)
+    await manager.connect()
+    try:
+        yield manager
+    finally:
+        await manager.close()
+
+
+@pytest.fixture
+async def rpc_client(rabbitmq_client_config: ClientConfig):
+    client = RPCClient(rabbitmq_client_config)
+    try:
+        await client.connection_manager.connect()
+        await client._consume_connection_manager.connect()
+        yield client
+    finally:
+        await client.close()
 
 
 @pytest.fixture(scope="session")

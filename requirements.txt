@@ -2,3 +2,5 @@ pytest==8.3.4
 pytest-asyncio==0.25.0
 httpx==0.28.1
 pytest-docker==3.2.5
+atlanticatrade_rabbitmq_schemas @ git+ssh://git@github.com/RumiconBitrix/atlanticatrade-rabbitmq-schemas.git
+atlanticatrade_rabbitmq_client @ git+ssh://git@github.com/RumiconBitrix/atlanticatrade-rabbitmq-client.git

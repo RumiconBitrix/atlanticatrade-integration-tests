@@ -1,0 +1,38 @@
+services:
+  pact-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pact
+      POSTGRES_PASSWORD: pact
+      POSTGRES_DB: pact_broker
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pact -d pact_broker"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  pact-broker:
+    image: pactfoundation/pact-broker:latest
+    depends_on:
+      pact-postgres:
+        condition: service_healthy
+    ports:
+      - "${PACT_BROKER_PORT:-9292}:9292"
+    environment:
+      PACT_BROKER_DATABASE_URL: postgres://pact:pact@pact-postgres/pact_broker
+      PACT_BROKER_BASIC_AUTH_USERNAME: ${PACT_BROKER_USERNAME:-pact}
+      PACT_BROKER_BASIC_AUTH_PASSWORD: ${PACT_BROKER_PASSWORD:-pact}
+      PACT_BROKER_PUBLIC_HEARTBEAT: "true"
+      PACT_BROKER_PORT: "9292"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "ruby -e \"require 'net/http'; uri=URI('http://127.0.0.1:9292/diagnostic/status/heartbeat'); r=Net::HTTP.get_response(uri); exit(r.code=='200' ? 0 : 1)\"",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s

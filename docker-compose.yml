@@ -96,6 +96,8 @@ services:
         condition: service_started
       user-service:
         condition: service_started
+      content-service:
+        condition: service_started
     networks:
       - atlantica-it-network
     restart: unless-stopped
@@ -116,6 +118,43 @@ services:
       - "5433:${DATABASE_PORT}"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER} -d ${DATABASE_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - atlantica-it-network
+    restart: unless-stopped
+
+  content-service:
+    build:
+      context: ../atlantictrade-content-service
+    environment:
+      POSTGRES_HOST: content-database
+      POSTGRES_PORT: 5432
+      POSTGRES_USERNAME: content
+      POSTGRES_PASSWORD: content
+      POSTGRES_DATABASE: content
+      PUBLIC_MEDIA_PREFIX: /api/content/media
+      UPLOAD_DIR: /app/uploads
+    ports:
+      - "8004:8000"
+    depends_on:
+      content-database:
+        condition: service_healthy
+    networks:
+      - atlantica-it-network
+    restart: unless-stopped
+
+  content-database:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: content
+      POSTGRES_USER: content
+      POSTGRES_PASSWORD: content
+    ports:
+      - "5436:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U content -d content"]
       interval: 5s
       timeout: 5s
       retries: 5

@@ -2,7 +2,7 @@
 
 Один способ запуска: скрипт **`./scripts/pact-run.sh`** в этом репозитории.
 
-Он поднимает Broker + IT, публикует контракты из frontend/auth/user в Broker и прогоняет live provider verify.
+Он поднимает Broker + IT, публикует контракты из frontend/auth/user в Broker и прогоняет live provider verify (auth, user, content).
 
 ---
 
@@ -26,6 +26,7 @@ git clone -b tests git@github.com:RumiconBitrix/atlanticatrade-integration-tests
 git clone -b tests git@github.com:RumiconBitrix/atlintic-trade-frontend.git
 git clone -b tests git@github.com:RumiconBitrix/atlantictrade-authentication-service.git
 git clone -b tests git@github.com:RumiconBitrix/atlanticatrade-user-service.git
+git clone -b tests git@github.com:RumiconBitrix/atlantictrade-content-service.git
 ```
 
 ### 2. Указать пути к репо
@@ -42,6 +43,7 @@ cp -n .env.pact.example .env.pact
 PACT_FRONTEND_DIR=/home/YOU/atlantica/atlintic-trade-frontend
 PACT_AUTH_DIR=/home/YOU/atlantica/atlantictrade-authentication-service
 PACT_USER_DIR=/home/YOU/atlantica/atlanticatrade-user-service
+PACT_CONTENT_DIR=/home/YOU/atlantica/atlantictrade-content-service
 ```
 
 Остальное (`GATEWAY_URL`, Broker) уже с дефолтами для локального стека.
@@ -63,11 +65,11 @@ PACT_USER_DIR=/home/YOU/atlantica/atlanticatrade-user-service
 
 | Шаг | Действие |
 |-----|----------|
-| 1 | `pact-stack-up` — Broker `:9292` + gateway `:83` + сервисы |
+| 1 | `pact-stack-up` — Broker `:9292` + gateway `:83` + сервисы (включая content) |
 | 2 | frontend: `test:pact` → `pact:publish` |
 | 3 | auth + user: `pact-publish-consumer.sh` (message-контракты) |
-| 4 | auth + user: `pact-verify.sh` (чтение из Broker, удар в live gateway) |
-| 5 | `pact-stack-down` (если не `PACT_KEEP_STACK`) |
+| 4 | auth + user + content: `pact-verify.sh` (чтение из Broker, удар в live gateway) |
+| 5 | keep stack / `pact-stack-down` |
 
 Контракты для verify всегда из Broker. Соседние папки нужны только чтобы скрипт знал, **где лежат** репозитории (`PACT_*_DIR`).
 
@@ -90,7 +92,7 @@ Basic Auth: `pact` / `pact` (см. `PACT_BROKER_BASIC_AUTH_*` в `docker-compose
 
 | Переменная | Назначение |
 |------------|------------|
-| `PACT_FRONTEND_DIR` / `PACT_AUTH_DIR` / `PACT_USER_DIR` | Пути к checkout (обязательны для `pact-run.sh`) |
+| `PACT_FRONTEND_DIR` / `PACT_AUTH_DIR` / `PACT_USER_DIR` / `PACT_CONTENT_DIR` | Пути к checkout (обязательны для `pact-run.sh`) |
 | `GATEWAY_URL` | Live gateway |
 | `PACT_BROKER_BASE_URL` | Broker |
 | `PACT_BRANCH` | Ветка контрактов (default `tests`) |
@@ -111,7 +113,7 @@ Basic Auth: `pact` / `pact` (см. `PACT_BROKER_BASIC_AUTH_*` в `docker-compose
 | Переменная | Когда | Дефолт |
 |------------|-------|--------|
 | `PACT_CONSUMER_VERSION` | publish consumer (frontend) | `git rev-parse --short HEAD` или timestamp в `pact-run.sh` |
-| `PACT_PROVIDER_VERSION` | provider verify (auth, user) | как consumer или `git rev-parse --short HEAD` |
+| `PACT_PROVIDER_VERSION` | provider verify (auth, user, content) | как consumer или `git rev-parse --short HEAD` |
 | `PACT_BRANCH` | ветка контрактов в Broker | `tests` (на main — `main`) |
 
 **Правила:**

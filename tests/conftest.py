@@ -77,6 +77,10 @@ def _wait_for_gateway(base_url: str) -> None:
                     timeout=5.0,
                 )
                 if login.status_code == 200:
+                    content = httpx.get(f"{base_url}/api/content/health", timeout=5.0)
+                    if content.status_code != 200:
+                        time.sleep(STARTUP_PAUSE)
+                        continue
                     data = login.json()
                     _session_auth_tokens = {
                         "access_token": data["access-token"],

@@ -51,6 +51,7 @@ pip install -r requirements.txt
     ├── test_health.py
     ├── test_auth_flow.py
     ├── test_users_flow.py
+    ├── test_content_flow.py
     ├── test_rabbitmq_events.py
     └── test_rabbitmq_rpc.py
 ```
@@ -116,6 +117,6 @@ cp -n .env.pact.example .env.pact   # прописать PACT_*_DIR
 ## Troubleshooting
 
 - **SSH build failed** — `ssh-add -l`, доступ к GitHub, `DOCKER_BUILDKIT=1`.
-- **Port already allocated** — остановите другой стек на 83/8000/8001/5672/6379/5433/27717.
-- **Gateway not ready** — смотрите `docker compose logs auth-service user-service api-gateway`; timeout ожидания 300s.
+- **Port already allocated** — остановите другой стек на 83/8000/8001/8004/5672/6379/5433/5436/27717.
+- **Gateway not ready** — смотрите `docker compose logs auth-service user-service content-service api-gateway`; timeout ожидания 300s.
 - **Missing .env** — `cp .env.example .env`.

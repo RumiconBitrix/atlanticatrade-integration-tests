@@ -98,9 +98,17 @@ services:
         condition: service_started
       content-service:
         condition: service_started
+      call-center-service:
+        condition: service_started
     networks:
       - atlantica-it-network
     restart: unless-stopped
+    volumes:
+      - ../atlanticatrade-nginx-api-gateway/nginx/conf.d:/etc/nginx/conf.d:ro
+      - ../atlanticatrade-nginx-api-gateway/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../atlanticatrade-nginx-api-gateway/nginx/upstreams/dev:/etc/nginx/upstreams:ro
+      - ../atlanticatrade-nginx-api-gateway/nginx/routes:/etc/nginx/routes:ro
+      - ../atlanticatrade-nginx-api-gateway/nginx/snippets:/etc/nginx/snippets:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health || exit 1"]
       interval: 10s
@@ -155,6 +163,41 @@ services:
       - "5436:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U content -d content"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - atlantica-it-network
+    restart: unless-stopped
+
+  call-center-service:
+    build:
+      context: ../atlanticatrade-call-center-service
+    environment:
+      POSTGRES_HOST: call-center-database
+      POSTGRES_PORT: 5432
+      POSTGRES_USERNAME: callcenter
+      POSTGRES_PASSWORD: callcenter
+      POSTGRES_DATABASE: callcenter
+    ports:
+      - "8006:8000"
+    depends_on:
+      call-center-database:
+        condition: service_healthy
+    networks:
+      - atlantica-it-network
+    restart: unless-stopped
+
+  call-center-database:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: callcenter
+      POSTGRES_USER: callcenter
+      POSTGRES_PASSWORD: callcenter
+    ports:
+      - "5438:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U callcenter -d callcenter"]
       interval: 5s
       timeout: 5s
       retries: 5

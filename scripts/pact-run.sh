@@ -6,6 +6,7 @@
 #   PACT_AUTH_DIR      — path to atlantictrade-authentication-service
 #   PACT_USER_DIR      — path to atlanticatrade-user-service
 #   PACT_CONTENT_DIR   — path to atlantictrade-content-service
+#   PACT_CALL_CENTER_DIR — path to atlanticatrade-call-center-service
 #
 # Optional:
 #   GATEWAY_URL, PACT_BROKER_BASE_URL, PACT_BRANCH, PACT_CONSUMER_VERSION, ...
@@ -36,9 +37,10 @@ PACT_BRANCH="${PACT_BRANCH:-tests}"
 PACT_CONSUMER_VERSION="${PACT_CONSUMER_VERSION:-$(date +%Y%m%d%H%M%S)}"
 PACT_PROVIDER_VERSION="${PACT_PROVIDER_VERSION:-$PACT_CONSUMER_VERSION}"
 PACT_CONTENT_DATABASE_URL="${PACT_CONTENT_DATABASE_URL:-postgresql://content:content@localhost:5436/content}"
+PACT_CALL_CENTER_DATABASE_URL="${PACT_CALL_CENTER_DATABASE_URL:-postgresql://callcenter:callcenter@localhost:5438/callcenter}"
 export GATEWAY_URL PACT_BROKER_BASE_URL PACT_BROKER_USERNAME PACT_BROKER_PASSWORD
 export PACT_BRANCH PACT_CONSUMER_VERSION PACT_PROVIDER_VERSION
-export PACT_CONTENT_DATABASE_URL
+export PACT_CONTENT_DATABASE_URL PACT_CALL_CENTER_DATABASE_URL
 
 require_dir() {
   local name="$1"
@@ -55,6 +57,7 @@ require_dir "PACT_FRONTEND_DIR" "${PACT_FRONTEND_DIR:-}"
 require_dir "PACT_AUTH_DIR" "${PACT_AUTH_DIR:-}"
 require_dir "PACT_USER_DIR" "${PACT_USER_DIR:-}"
 require_dir "PACT_CONTENT_DIR" "${PACT_CONTENT_DIR:-}"
+require_dir "PACT_CALL_CENTER_DIR" "${PACT_CALL_CENTER_DIR:-}"
 
 step() {
   echo
@@ -109,6 +112,10 @@ fi
 )
 (
   cd "$PACT_CONTENT_DIR"
+  ./scripts/pact-verify.sh
+)
+(
+  cd "$PACT_CALL_CENTER_DIR"
   ./scripts/pact-verify.sh
 )
 
